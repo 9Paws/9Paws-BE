@@ -30,7 +30,7 @@ public class SecurityConfig {
   private final JwtAuthenticationFilter jwtAuthenticationFilter;
   private final CustomAuthenticationEntryPoint authenticationEntryPoint;
   private final CustomAccessDeniedHandler accessDeniedHandler;
-  private final String allowedOrigins;
+  private final String allowedOrigins; 
 
   @Autowired
   public SecurityConfig(
