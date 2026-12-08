@@ -2,15 +2,15 @@
 
 # Khởi động PostgreSQL và Redis
 up:
-	docker-compose -f docker/docker-compose.yml --env-file .env up -d
+	docker-compose -p ninepaws -f docker/docker-compose.yml --env-file .env up -d
 
 # Tắt các container
 down:
-	docker-compose -f docker/docker-compose.yml --env-file .env down
+	docker-compose -p ninepaws -f docker/docker-compose.yml --env-file .env down
 
 # Xem logs của các container
 logs:
-	docker-compose -f docker/docker-compose.yml --env-file .env logs -f
+	docker-compose -p ninepaws -f docker/docker-compose.yml --env-file .env logs -f
 
 # Format code chuẩn Google Java Format (thông qua Spotless plugin)
 format:
@@ -30,5 +30,5 @@ clean:
 
 # Reset toàn bộ database và Redis (xóa volume và khởi động lại container mới tinh)
 db-reset:
-	docker-compose -f docker/docker-compose.yml --env-file .env down -v
-	docker-compose -f docker/docker-compose.yml --env-file .env up -d
+	docker-compose -p ninepaws -f docker/docker-compose.yml --env-file .env down -v
+	docker-compose -p ninepaws -f docker/docker-compose.yml --env-file .env up -d
