@@ -41,8 +41,7 @@ import org.springframework.test.web.servlet.MvcResult;
 class GoogleAuthAndUserProfileIntegrationTest {
 
   @Autowired private MockMvc mockMvc;
-  private final ObjectMapper objectMapper =
-      new ObjectMapper().registerModule(new JavaTimeModule());
+  private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
   @Autowired private UserRepository userRepository;
   @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private JwtService jwtService;
@@ -144,8 +143,7 @@ class GoogleAuthAndUserProfileIntegrationTest {
 
     String linkToken = "google.token.link";
     GoogleTokenPayload payload =
-        new GoogleTokenPayload(
-            LOCAL_GOOGLE_SUB, LOCAL_EMAIL, "Local Account User", null, true);
+        new GoogleTokenPayload(LOCAL_GOOGLE_SUB, LOCAL_EMAIL, "Local Account User", null, true);
     when(googleTokenVerifier.verify(linkToken)).thenReturn(payload);
 
     // 2. Attempt Google login before linking -> MUST return 409 Conflict

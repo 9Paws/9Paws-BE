@@ -51,7 +51,11 @@ class GoogleAuthServiceTest {
     String idToken = "valid.google.id.token";
     GoogleTokenPayload payload =
         new GoogleTokenPayload(
-            "google-sub-12345", "returning@gmail.com", "Returning User", "https://avatar.png", true);
+            "google-sub-12345",
+            "returning@gmail.com",
+            "Returning User",
+            "https://avatar.png",
+            true);
     when(googleTokenVerifier.verify(idToken)).thenReturn(payload);
 
     UUID userId = UUID.randomUUID();
@@ -80,7 +84,8 @@ class GoogleAuthServiceTest {
     assertThat(response.accessToken()).isEqualTo("access.jwt.token");
     assertThat(response.refreshToken()).isEqualTo("refresh.jwt.token");
     assertThat(response.user().email()).isEqualTo("returning@gmail.com");
-    verify(tokenRevocationService).recordRefreshToken(eq(userId), anyString(), eq("refresh.jwt.token"), anyLong());
+    verify(tokenRevocationService)
+        .recordRefreshToken(eq(userId), anyString(), eq("refresh.jwt.token"), anyLong());
     verify(userRepository, never()).save(any(User.class));
   }
 
@@ -106,7 +111,8 @@ class GoogleAuthServiceTest {
 
     when(jwtService.generateAccessToken(eq(generatedId), eq("newbie@gmail.com"), anyString()))
         .thenReturn("access.jwt.token");
-    when(jwtService.generateRefreshToken(eq(generatedId), anyString())).thenReturn("refresh.jwt.token");
+    when(jwtService.generateRefreshToken(eq(generatedId), anyString()))
+        .thenReturn("refresh.jwt.token");
     when(jwtService.getAccessTokenExpirationSeconds()).thenReturn(1800L);
     when(jwtService.getRefreshTokenExpirationSeconds()).thenReturn(604800L);
 
@@ -127,7 +133,8 @@ class GoogleAuthServiceTest {
   }
 
   @Test
-  @DisplayName("Anti-Account Takeover: Should reject with 409 Conflict when email matches local account without oauth_id")
+  @DisplayName(
+      "Anti-Account Takeover: Should reject with 409 Conflict when email matches local account without oauth_id")
   void shouldRejectWhenEmailMatchesLocalAccountWithoutOauthId() {
     String idToken = "collision.google.id.token";
     GoogleTokenPayload payload =

@@ -34,6 +34,7 @@ import com.ninepaws.backend.exceptions.TokenRevokedException;
 import com.ninepaws.backend.repositories.UserRepository;
 import com.ninepaws.backend.security.JwtService;
 import com.ninepaws.backend.security.TokenPayload;
+import com.ninepaws.backend.security.oauth.GoogleTokenVerifier;
 import com.ninepaws.backend.services.impl.AuthServiceImpl;
 import java.time.Instant;
 import java.util.Optional;
@@ -48,7 +49,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import com.ninepaws.backend.security.oauth.GoogleTokenVerifier;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {

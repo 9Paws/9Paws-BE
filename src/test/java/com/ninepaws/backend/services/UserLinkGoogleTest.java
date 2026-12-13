@@ -59,7 +59,8 @@ class UserLinkGoogleTest {
     assertThat(response.isGoogleLinked()).isTrue();
     assertThat(response.email()).isEqualTo("mai.nguyen@email.com");
     assertThat(user.getOauthId()).isEqualTo("google-sub-777");
-    assertThat(user.getAuthProvider()).isEqualTo(AuthProvider.LOCAL); // Preserves credential origin!
+    assertThat(user.getAuthProvider())
+        .isEqualTo(AuthProvider.LOCAL); // Preserves credential origin!
     verify(userRepository).save(user);
   }
 
@@ -85,7 +86,8 @@ class UserLinkGoogleTest {
   }
 
   @Test
-  @DisplayName("Should reject with 400 AUTH_EMAIL_MISMATCH if Google token email differs from user email")
+  @DisplayName(
+      "Should reject with 400 AUTH_EMAIL_MISMATCH if Google token email differs from user email")
   void shouldRejectWhenEmailMismatch() {
     UUID userId = UUID.randomUUID();
     User user =
@@ -112,7 +114,8 @@ class UserLinkGoogleTest {
   }
 
   @Test
-  @DisplayName("Should reject with 409 AUTH_OAUTH_ACCOUNT_ALREADY_IN_USE if Google sub already attached to another user")
+  @DisplayName(
+      "Should reject with 409 AUTH_OAUTH_ACCOUNT_ALREADY_IN_USE if Google sub already attached to another user")
   void shouldRejectWhenGoogleSubAlreadyAttachedToAnotherUser() {
     UUID userId = UUID.randomUUID();
     User user =
