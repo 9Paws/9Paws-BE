@@ -24,6 +24,7 @@
 
         <!-- Spring AI BOM Version (Tương thích chuẩn với Spring Boot 4.1.x) -->
         <spring-ai.version>2.0.1</spring-ai.version>
+        <aws-sdk.version>2.59.10</aws-sdk.version>
 
         <!-- Các package KHÔNG do Spring Boot BOM quản lý -->
         <lombok.version>1.18.40</lombok.version>
@@ -45,6 +46,13 @@
                 <groupId>org.springframework.ai</groupId>
                 <artifactId>spring-ai-bom</artifactId>
                 <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws-sdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -124,6 +132,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <!-- Lưu trữ Avatar trên MinIO (S3-Compatible) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
         </dependency>
         <!-- Lưu trữ Avatar, Icon danh mục / Heo đất -->
         <dependency>

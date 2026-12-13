@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -30,7 +31,7 @@ public class SecurityConfig {
   private final JwtAuthenticationFilter jwtAuthenticationFilter;
   private final CustomAuthenticationEntryPoint authenticationEntryPoint;
   private final CustomAccessDeniedHandler accessDeniedHandler;
-  private final String allowedOrigins; 
+  private final String allowedOrigins;
 
   @Autowired
   public SecurityConfig(
@@ -98,9 +99,9 @@ public class SecurityConfig {
                         "/docs/**",
                         "/scalar",
                         "/scalar/**",
-                        "/actuator/health",
-                        "/api/v1/public/split-bills/*",
-                        "/api/v1/public/**")
+                        "/actuator/health")
+                    .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/public/**")
                     .permitAll()
                     .requestMatchers(
                         "/api/v1/auth/logout",

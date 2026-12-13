@@ -31,7 +31,7 @@ public class GoogleTokenVerifierImpl implements GoogleTokenVerifier {
     try {
       GoogleIdTokenVerifier.Builder builder =
           new GoogleIdTokenVerifier.Builder(
-                  GoogleNetHttpTransport.newTrustedTransport(), GsonFactory.getDefaultInstance());
+              GoogleNetHttpTransport.newTrustedTransport(), GsonFactory.getDefaultInstance());
 
       if (googleClientId != null && !googleClientId.isBlank()) {
         builder.setAudience(Collections.singletonList(googleClientId));

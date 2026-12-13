@@ -10,4 +10,6 @@ import org.springframework.stereotype.Repository;
 public interface BillItemRepository extends JpaRepository<BillItem, UUID> {
 
   List<BillItem> findByBillId(UUID billId);
+
+  List<BillItem> findByBillIdOrderByNameAscIdAsc(UUID billId);
 }

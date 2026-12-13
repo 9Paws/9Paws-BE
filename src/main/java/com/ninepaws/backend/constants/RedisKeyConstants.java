@@ -34,4 +34,8 @@ public final class RedisKeyConstants {
   public static String passwordResetTokenKey(String email) {
     return PREFIX + "password_reset_token:" + email;
   }
+
+  public static String chatRateLimitKey(UUID userId) {
+    return PREFIX + "rate:chat:" + userId;
+  }
 }

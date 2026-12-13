@@ -129,8 +129,7 @@ class UserControllerUpdateTest {
   @Test
   @DisplayName("PATCH /api/v1/users/me/settings - Updates settings successfully")
   void shouldUpdateSettingsSuccessfully() throws Exception {
-    UpdateSettingsRequest request =
-        new UpdateSettingsRequest(true, true, "21:30", "VND", "vi");
+    UpdateSettingsRequest request = new UpdateSettingsRequest(true, true, "21:30", "VND", "vi");
     UserSettingsDto updatedSettings = new UserSettingsDto(true, true, "21:30", "VND", "vi");
 
     when(userService.updateSettings(eq(currentUserId), any(UpdateSettingsRequest.class)))
@@ -150,8 +149,7 @@ class UserControllerUpdateTest {
   @Test
   @DisplayName("PATCH /api/v1/users/me/settings - Invalid reminder time returns 400 Bad Request")
   void shouldReturn400OnInvalidReminderTime() throws Exception {
-    UpdateSettingsRequest request =
-        new UpdateSettingsRequest(null, null, "25:99", null, null);
+    UpdateSettingsRequest request = new UpdateSettingsRequest(null, null, "25:99", null, null);
 
     mockMvc
         .perform(

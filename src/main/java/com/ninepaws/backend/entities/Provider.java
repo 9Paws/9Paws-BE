@@ -37,6 +37,6 @@ public class Provider extends BaseEntity {
   @Column(name = "type", nullable = false, length = 20)
   private ProviderType type;
 
-  @Column(name = "logo_url", nullable = false, columnDefinition = "TEXT")
+  @Column(name = "logo_url", columnDefinition = "TEXT")
   private String logoUrl;
 }
