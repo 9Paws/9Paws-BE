@@ -31,7 +31,7 @@ CREATE TABLE providers (
     short_name VARCHAR(100) NOT NULL,
     full_name VARCHAR(255) NOT NULL,
     type VARCHAR(20) NOT NULL,
-    logo_url TEXT NOT NULL
+    logo_url TEXT
 );
 
 -- 3. BẢNG WALLETS (Ví tiền, Tài khoản & Heo đất)

@@ -1,41 +1,129 @@
 -- ==============================================================================
 -- Migration: V2__seed_master_providers_and_system_categories.sql
--- Description: Nạp dữ liệu danh mục tĩnh (Master Data): Ngân hàng, Ví điện tử
---              và Danh mục thu/chi mặc định của hệ thống (user_id IS NULL)
+-- Description: Nạp dữ liệu danh mục tĩnh (Master Data): 84 Ngân hàng & Ví điện tử
+--              (63 BANK, 21 E_WALLET) và 24 Danh mục thu/chi mặc định hệ thống
+--              (16 EXPENSE, 8 INCOME, user_id IS NULL).
+-- Nguồn đồng bộ: docs/bank-ewallet.txt và docs/category-list.txt
 -- Quy tắc: Tuyệt đối KHÔNG nạp tài khoản người dùng, PII hay mock transactions.
 -- ==============================================================================
 
--- 1. SEED PROVIDERS (Ngân hàng & Ví điện tử phổ biến tại Việt Nam)
+-- 1. SEED PROVIDERS (63 Ngân hàng & 21 Ví điện tử tại Việt Nam)
 INSERT INTO providers (id, code, bin_code, short_name, full_name, type, logo_url) VALUES
-('a0000001-0000-0000-0000-000000000001', 'VCB', '970436', 'Vietcombank', 'Ngân hàng TMCP Ngoại thương Việt Nam', 'BANK', 'https://api.vietqr.io/img/VCB.png'),
-('a0000001-0000-0000-0000-000000000002', 'CTG', '970415', 'VietinBank', 'Ngân hàng TMCP Công thương Việt Nam', 'BANK', 'https://api.vietqr.io/img/ICB.png'),
-('a0000001-0000-0000-0000-000000000003', 'BIDV', '970418', 'BIDV', 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam', 'BANK', 'https://api.vietqr.io/img/BIDV.png'),
-('a0000001-0000-0000-0000-000000000004', 'TCB', '970407', 'Techcombank', 'Ngân hàng TMCP Kỹ thương Việt Nam', 'BANK', 'https://api.vietqr.io/img/TCB.png'),
-('a0000001-0000-0000-0000-000000000005', 'MB', '970422', 'MBBank', 'Ngân hàng TMCP Quân đội', 'BANK', 'https://api.vietqr.io/img/MB.png'),
-('a0000001-0000-0000-0000-000000000006', 'ACB', '970416', 'ACB', 'Ngân hàng TMCP Á Châu', 'BANK', 'https://api.vietqr.io/img/ACB.png'),
-('a0000001-0000-0000-0000-000000000007', 'VPB', '970432', 'VPBank', 'Ngân hàng TMCP Việt Nam Thịnh Vượng', 'BANK', 'https://api.vietqr.io/img/VPB.png'),
-('a0000001-0000-0000-0000-000000000008', 'STB', '970403', 'Sacombank', 'Ngân hàng TMCP Sài Gòn Thương Tín', 'BANK', 'https://api.vietqr.io/img/STB.png'),
-('a0000001-0000-0000-0000-000000000009', 'TPB', '970423', 'TPBank', 'Ngân hàng TMCP Tiên Phong', 'BANK', 'https://api.vietqr.io/img/TPB.png'),
-('a0000001-0000-0000-0000-000000000010', 'MOMO', NULL, 'MoMo', 'Ví điện tử MoMo', 'E_WALLET', 'https://upload.wikimedia.org/wikipedia/vi/f/fe/MoMo_Logo.png'),
-('a0000001-0000-0000-0000-000000000011', 'ZALOPAY', NULL, 'ZaloPay', 'Ví điện tử ZaloPay', 'E_WALLET', 'https://cdn.haitrieu.com/wp-content/uploads/2022/10/Logo-ZaloPay-Square.png')
+('a0000001-0000-0000-0000-000000000001', 'VCB', '970436', 'Vietcombank', 'Ngân hàng TMCP Ngoại thương Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/VCB.png'),
+('a0000001-0000-0000-0000-000000000002', 'TCB', '970407', 'Techcombank', 'Ngân hàng TMCP Kỹ thương Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/TCB.png'),
+('a0000001-0000-0000-0000-000000000003', 'MB', '970422', 'MBBank', 'Ngân hàng TMCP Quân đội', 'BANK', 'https://cdn.vietqr.io/img/MB.png'),
+('a0000001-0000-0000-0000-000000000004', 'ICB', '970415', 'VietinBank', 'Ngân hàng TMCP Công thương Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/ICB.png'),
+('a0000001-0000-0000-0000-000000000005', 'BIDV', '970418', 'BIDV', 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/BIDV.png'),
+('a0000001-0000-0000-0000-000000000006', 'ACB', '970416', 'ACB', 'Ngân hàng TMCP Á Châu', 'BANK', 'https://cdn.vietqr.io/img/ACB.png'),
+('a0000001-0000-0000-0000-000000000007', 'VPB', '970432', 'VPBank', 'Ngân hàng TMCP Việt Nam Thịnh Vượng', 'BANK', 'https://cdn.vietqr.io/img/VPB.png'),
+('a0000001-0000-0000-0000-000000000008', 'TPB', '970423', 'TPBank', 'Ngân hàng TMCP Tiên Phong', 'BANK', 'https://cdn.vietqr.io/img/TPB.png'),
+('a0000001-0000-0000-0000-000000000009', 'VBA', '970405', 'Agribank', 'Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/VBA.png'),
+('a0000001-0000-0000-0000-000000000010', 'VIB', '970441', 'VIB', 'Ngân hàng TMCP Quốc tế Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/VIB.png'),
+('a0000001-0000-0000-0000-000000000011', 'STB', '970403', 'Sacombank', 'Ngân hàng TMCP Sài Gòn Thương Tín', 'BANK', 'https://cdn.vietqr.io/img/STB.png'),
+('a0000001-0000-0000-0000-000000000012', 'HDB', '970437', 'HDBank', 'Ngân hàng TMCP Phát triển Thành phố Hồ Chí Minh', 'BANK', 'https://cdn.vietqr.io/img/HDB.png'),
+('a0000001-0000-0000-0000-000000000013', 'MSB', '970426', 'MSB', 'Ngân hàng TMCP Hàng Hải Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/MSB.png'),
+('a0000001-0000-0000-0000-000000000014', 'OCB', '970448', 'OCB', 'Ngân hàng TMCP Phương Đông', 'BANK', 'https://cdn.vietqr.io/img/OCB.png'),
+('a0000001-0000-0000-0000-000000000015', 'SHB', '970443', 'SHB', 'Ngân hàng TMCP Sài Gòn - Hà Nội', 'BANK', 'https://cdn.vietqr.io/img/SHB.png'),
+('a0000001-0000-0000-0000-000000000016', 'SEAB', '970440', 'SeABank', 'Ngân hàng TMCP Đông Nam Á', 'BANK', 'https://cdn.vietqr.io/img/SEAB.png'),
+('a0000001-0000-0000-0000-000000000017', 'LPB', '970449', 'LPBank', 'Ngân hàng TMCP Lộc Phát Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/LPB.png'),
+('a0000001-0000-0000-0000-000000000018', 'EIB', '970431', 'Eximbank', 'Ngân hàng TMCP Xuất Nhập khẩu Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/EIB.png'),
+('a0000001-0000-0000-0000-000000000019', 'NAB', '970428', 'Nam A Bank', 'Ngân hàng TMCP Nam Á', 'BANK', 'https://cdn.vietqr.io/img/NAB.png'),
+('a0000001-0000-0000-0000-000000000020', 'BAB', '970409', 'Bac A Bank', 'Ngân hàng TMCP Bắc Á', 'BANK', 'https://cdn.vietqr.io/img/BAB.png'),
+('a0000001-0000-0000-0000-000000000021', 'ABB', '970425', 'ABBANK', 'Ngân hàng TMCP An Bình', 'BANK', 'https://cdn.vietqr.io/img/ABB.png'),
+('a0000001-0000-0000-0000-000000000022', 'BVB', '970454', 'BVBank', 'Ngân hàng TMCP Bản Việt', 'BANK', 'https://cdn.vietqr.io/img/BVB.png'),
+('a0000001-0000-0000-0000-000000000023', 'VAB', '970427', 'VietABank', 'Ngân hàng TMCP Việt Á', 'BANK', 'https://cdn.vietqr.io/img/VAB.png'),
+('a0000001-0000-0000-0000-000000000024', 'VIETBANK', '970433', 'Vietbank', 'Ngân hàng TMCP Việt Nam Thương Tín', 'BANK', 'https://cdn.vietqr.io/img/VIETBANK.png'),
+('a0000001-0000-0000-0000-000000000025', 'NCB', '970419', 'NCB', 'Ngân hàng TMCP Quốc Dân', 'BANK', 'https://cdn.vietqr.io/img/NCB.png'),
+('a0000001-0000-0000-0000-000000000026', 'KLB', '970452', 'KienLongBank', 'Ngân hàng TMCP Kiên Long', 'BANK', 'https://cdn.vietqr.io/img/KLB.png'),
+('a0000001-0000-0000-0000-000000000027', 'PGB', '970430', 'PGBank', 'Ngân hàng TMCP Thịnh vượng và Phát triển', 'BANK', 'https://cdn.vietqr.io/img/PGB.png'),
+('a0000001-0000-0000-0000-000000000028', 'SGB', '970400', 'SaigonBank', 'Ngân hàng TMCP Sài Gòn Công Thương', 'BANK', 'https://cdn.vietqr.io/img/SGICB.png'),
+('a0000001-0000-0000-0000-000000000029', 'PVCB', '970412', 'PVcomBank', 'Ngân hàng TMCP Đại Chúng Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/PVCB.png'),
+('a0000001-0000-0000-0000-000000000030', 'PVB', '971133', 'PVcomBank Pay', 'Ngân hàng TMCP Đại Chúng Việt Nam Ngân hàng số', 'BANK', 'https://cdn.vietqr.io/img/PVCB.png'),
+('a0000001-0000-0000-0000-000000000031', 'MBV', '970414', 'MBV', 'Ngân hàng TNHH MTV Việt Nam Hiện Đại', 'BANK', 'https://cdn.vietqr.io/img/OJB.png'),
+('a0000001-0000-0000-0000-000000000032', 'GPB', '970408', 'GPBank', 'Ngân hàng Thương mại TNHH MTV Dầu Khí Toàn Cầu', 'BANK', 'https://cdn.vietqr.io/img/GPB.png'),
+('a0000001-0000-0000-0000-000000000033', 'CBB', '970444', 'Vikki Bank', 'Ngân hàng Số Vikki', 'BANK', 'https://cdn.vietqr.io/img/CBB.png'),
+('a0000001-0000-0000-0000-000000000034', 'VIKKI', '971100', 'Vikki by HDBank', 'Ngân hàng Số Vikki by HDBank', 'BANK', 'https://cdn.vietqr.io/img/VIKKI.png'),
+('a0000001-0000-0000-0000-000000000035', 'CAKE', '546034', 'CAKE by VPBank', 'TMCP Việt Nam Thịnh Vượng - Ngân hàng số CAKE by VPBank', 'BANK', 'https://cdn.vietqr.io/img/CAKE.png'),
+('a0000001-0000-0000-0000-000000000036', 'UBANK', '546035', 'Ubank by VPBank', 'TMCP Việt Nam Thịnh Vượng - Ngân hàng số Ubank by VPBank', 'BANK', 'https://cdn.vietqr.io/img/UBANK.png'),
+('a0000001-0000-0000-0000-000000000037', 'TIMO', '963388', 'Timo', 'Ngân hàng số Timo by Ban Viet Bank', 'BANK', 'https://cdn.vietqr.io/img/TIMO.png'),
+('a0000001-0000-0000-0000-000000000038', 'LIOBANK', '963369', 'Liobank', 'Ngân hàng số Liobank by OCB', 'BANK', 'https://cdn.vietqr.io/img/LIOBANK.png'),
+('a0000001-0000-0000-0000-000000000039', 'COOPBANK', '970446', 'COOPBANK', 'Ngân hàng Hợp tác xã Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/COOPBANK.png'),
+('a0000001-0000-0000-0000-000000000040', 'VBSP', '999888', 'VBSP', 'Ngân hàng Chính sách Xã hội', 'BANK', 'https://cdn.vietqr.io/img/VBSP.png'),
+('a0000001-0000-0000-0000-000000000041', 'SHBVN', '970424', 'ShinhanBank', 'Ngân hàng TNHH MTV Shinhan Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/SHBVN.png'),
+('a0000001-0000-0000-0000-000000000042', 'WVN', '970457', 'Woori Bank', 'Ngân hàng TNHH MTV Woori Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/WVN.png'),
+('a0000001-0000-0000-0000-000000000043', 'HSBC', '458761', 'HSBC', 'Ngân hàng TNHH MTV HSBC (Việt Nam)', 'BANK', 'https://cdn.vietqr.io/img/HSBC.png'),
+('a0000001-0000-0000-0000-000000000044', 'SCVN', '970410', 'Standard Chartered', 'Ngân hàng TNHH MTV Standard Chartered Bank Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/SCVN.png'),
+('a0000001-0000-0000-0000-000000000045', 'CITIBANK', '533948', 'Citibank', 'Ngân hàng Citibank, N.A. - Chi nhánh Hà Nội', 'BANK', 'https://cdn.vietqr.io/img/CITIBANK.png'),
+('a0000001-0000-0000-0000-000000000046', 'UOB', '970458', 'United Overseas Bank', 'Ngân hàng United Overseas - Chi nhánh TP. Hồ Chí Minh', 'BANK', 'https://cdn.vietqr.io/img/UOB.png'),
+('a0000001-0000-0000-0000-000000000047', 'HLBVN', '970442', 'Hong Leong Bank', 'Ngân hàng TNHH MTV Hong Leong Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/HLBVN.png'),
+('a0000001-0000-0000-0000-000000000048', 'PBVN', '970439', 'Public Bank', 'Ngân hàng TNHH MTV Public Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/PBVN.png'),
+('a0000001-0000-0000-0000-000000000049', 'CIMB', '422589', 'CIMB', 'Ngân hàng TNHH MTV CIMB Việt Nam', 'BANK', 'https://cdn.vietqr.io/img/CIMB.png'),
+('a0000001-0000-0000-0000-000000000050', 'IVB', '970434', 'Indovina Bank', 'Ngân hàng TNHH Indovina', 'BANK', 'https://cdn.vietqr.io/img/IVB.png'),
+('a0000001-0000-0000-0000-000000000051', 'VRB', '970421', 'VRB', 'Ngân hàng Liên doanh Việt - Nga', 'BANK', 'https://cdn.vietqr.io/img/VRB.png'),
+('a0000001-0000-0000-0000-000000000052', 'KBHN', '970462', 'Kookmin Hà Nội', 'Ngân hàng Kookmin - Chi nhánh Hà Nội', 'BANK', 'https://cdn.vietqr.io/img/KBHN.png'),
+('a0000001-0000-0000-0000-000000000053', 'KBHCM', '970463', 'Kookmin TP.HCM', 'Ngân hàng Kookmin - Chi nhánh Thành phố Hồ Chí Minh', 'BANK', 'https://cdn.vietqr.io/img/KBHCM.png'),
+('a0000001-0000-0000-0000-000000000054', 'KEBHANAHCM', '970466', 'KEB Hana TP.HCM', 'Ngân hàng KEB Hana – Chi nhánh Thành phố Hồ Chí Minh', 'BANK', 'https://cdn.vietqr.io/img/KEBHANAHCM.png'),
+('a0000001-0000-0000-0000-000000000055', 'KEBHANAHN', '970467', 'KEB Hana Hà Nội', 'Ngân hàng KEB Hana – Chi nhánh Hà Nội', 'BANK', 'https://cdn.vietqr.io/img/KEBHANAHN.png'),
+('a0000001-0000-0000-0000-000000000056', 'IBK-HN', '970455', 'IBK Hà Nội', 'Ngân hàng Công nghiệp Hàn Quốc - Chi nhánh Hà Nội', 'BANK', 'https://cdn.vietqr.io/img/IBK.png'),
+('a0000001-0000-0000-0000-000000000057', 'IBK-HCM', '970456', 'IBK TP.HCM', 'Ngân hàng Công nghiệp Hàn Quốc - Chi nhánh TP. Hồ Chí Minh', 'BANK', 'https://cdn.vietqr.io/img/IBK.png'),
+('a0000001-0000-0000-0000-000000000058', 'NHB-HN', '801011', 'Nonghyup Hà Nội', 'Ngân hàng Nonghyup - Chi nhánh Hà Nội', 'BANK', 'https://cdn.vietqr.io/img/NHB.png'),
+('a0000001-0000-0000-0000-000000000059', 'DB', '796500', 'DBS Bank', 'DBS Bank Ltd - Chi nhánh Thành phố Hồ Chí Minh', 'BANK', 'https://cdn.vietqr.io/img/DBS.png'),
+('a0000001-0000-0000-0000-000000000060', 'KBank', '668888', 'KBank', 'Ngân hàng Đại chúng TNHH Kasikornbank', 'BANK', 'https://cdn.vietqr.io/img/KBANK.png'),
+('a0000001-0000-0000-0000-000000000061', 'MAFC', '977777', 'MAFC', 'Công ty Tài chính TNHH MTV Mirae Asset (Việt Nam)', 'BANK', 'https://cdn.vietqr.io/img/MAFC.png'),
+('a0000001-0000-0000-0000-000000000062', 'BNK', '970451', 'Busan Bank', 'Ngân hàng Busan - Chi nhánh Thành phố Hồ Chí Minh', 'BANK', NULL),
+('a0000001-0000-0000-0000-000000000063', 'BBL', '970447', 'Bangkok Bank', 'Ngân hàng Bangkok Đại chúng TNHH - Chi nhánh TP.HCM', 'BANK', NULL),
+('a0000001-0000-0000-0000-000000000064', 'MOMO', NULL, 'MoMo', 'Ví điện tử MoMo (Công ty CP Dịch vụ Di động Trực tuyến)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000065', 'ZALOPAY', NULL, 'Zalopay', 'Ví điện tử Zalopay (Công ty CP ZION)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000066', 'VNPAY', NULL, 'Ví VNPAY', 'Ví điện tử VNPAY (Công ty CP Giải pháp Thanh toán Việt Nam)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000067', 'VTLMONEY', '971005', 'Viettel Money', 'Hệ sinh thái tài chính số Viettel Money (Ví điện tử & Mobile Money)', 'E_WALLET', 'https://cdn.vietqr.io/img/VTLMONEY.png'),
+('a0000001-0000-0000-0000-000000000068', 'VNPTMONEY', '971011', 'VNPT Money', 'Hệ sinh thái tài chính số VNPT Money (Ví điện tử & Mobile Money)', 'E_WALLET', 'https://cdn.vietqr.io/img/VNPTMONEY.png'),
+('a0000001-0000-0000-0000-000000000069', 'SHOPEEPAY', NULL, 'ShopeePay', 'Ví điện tử ShopeePay (Công ty CP ShopeePay)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000070', 'PAYOO', NULL, 'Payoo', 'Ví điện tử Payoo (Công ty CP Dịch vụ Trực tuyến Cộng Đồng Việt)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000071', 'VTCPAY', NULL, 'VTC Pay', 'Ví điện tử VTC Pay (Tổng công ty Truyền thông Đa phương tiện VTC)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000072', '9PAY', NULL, '9Pay', 'Ví điện tử 9Pay (Công ty CP 9Pay)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000073', 'FOXPAY', NULL, 'Foxpay', 'Ví điện tử Foxpay (Công ty CP Viễn thông FPT)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000074', 'APPOTAPAY', NULL, 'AppotaPay', 'Ví điện tử AppotaPay (Công ty CP AppotaPay)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000075', 'NGANLUONG', NULL, 'Ngân Lượng', 'Ví điện tử Ngân Lượng (Công ty CP Cổng trung gian thanh toán Ngân Lượng)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000076', 'BAOKIM', NULL, 'Bảo Kim', 'Ví điện tử Bảo Kim (Công ty CP Thương mại Điện tử Bảo Kim)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000077', 'SMARTPAY', NULL, 'SmartPay', 'Ví điện tử SmartPay (Công ty TNHH Thương mại Dịch vụ Mạng Lưới Thông Minh)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000078', 'VIMASS', NULL, 'Vimass', 'Ví điện tử Vimass (Công ty CP Dịch vụ Thẻ và Viễn thông Việt Nam)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000079', 'TRUE_MONEY', NULL, 'TrueMoney', 'Ví điện tử TrueMoney Việt Nam (Công ty CP Công nghệ Tài chính Việt Nam)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000080', 'TING', NULL, 'Ting', 'Ví điện tử Ting (Công ty CP Công nghệ Ting)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000081', 'MOBIFONE_MONEY', NULL, 'MobiFone Money', 'Hệ sinh thái tài chính số MobiFone Money (Ví điện tử & Mobile Money)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000082', 'G_PAY', NULL, 'Gpay', 'Ví điện tử Gpay (Công ty CP Thanh toán G)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000083', 'EPAY', NULL, 'MegaPay / Epay', 'Ví điện tử VNPT EPAY (Công ty CP Thanh toán Điện tử VNPT)', 'E_WALLET', NULL),
+('a0000001-0000-0000-0000-000000000084', 'PAYME', NULL, 'PayME', 'Ví điện tử PayME (Công ty CP Công nghệ PayME)', 'E_WALLET', NULL)
 ON CONFLICT (code) DO NOTHING;
 
 -- 2. SEED SYSTEM CATEGORIES (user_id IS NULL)
--- Nhóm Chi tiêu (EXPENSE)
+-- Nhóm Chi tiêu (EXPENSE — 8 danh mục đầu là is_popular = TRUE)
 INSERT INTO categories (id, user_id, name, type, group_name, icon_url, color_code, is_popular) VALUES
-('b0000001-0000-0000-0000-000000000001', NULL, 'Ẩm thực', 'EXPENSE', 'Chi phí sinh hoạt', 'utensils', '#FF7A00', TRUE),
-('b0000001-0000-0000-0000-000000000002', NULL, 'Mua sắm', 'EXPENSE', 'Chi phí sinh hoạt', 'shopping-bag', '#7B61FF', TRUE),
-('b0000001-0000-0000-0000-000000000003', NULL, 'Di chuyển', 'EXPENSE', 'Chi phí sinh hoạt', 'car', '#00C096', TRUE),
-('b0000001-0000-0000-0000-000000000004', NULL, 'Hóa đơn & Tiện ích', 'EXPENSE', 'Chi phí cố định', 'receipt', '#FFB800', TRUE),
-('b0000001-0000-0000-0000-000000000005', NULL, 'Giải trí', 'EXPENSE', 'Chi phí linh hoạt', 'gamepad', '#FF4D4F', TRUE),
-('b0000001-0000-0000-0000-000000000006', NULL, 'Sức khỏe', 'EXPENSE', 'Chi phí cố định', 'heart-pulse', '#36CFC9', TRUE),
-('b0000001-0000-0000-0000-000000000007', NULL, 'Giáo dục', 'EXPENSE', 'Phát triển bản thân', 'graduation-cap', '#1890FF', TRUE),
-('b0000001-0000-0000-0000-000000000008', NULL, 'Nhà cửa', 'EXPENSE', 'Chi phí cố định', 'house', '#9254DE', TRUE);
+('b0000001-0000-0000-0000-000000000001', NULL, 'Ẩm thực', 'EXPENSE', 'Chi phí sinh hoạt', 'Utensils', '#FF6B35', TRUE),
+('b0000001-0000-0000-0000-000000000002', NULL, 'Mua sắm', 'EXPENSE', 'Chi phí sinh hoạt', 'ShoppingBag', '#F59E0B', TRUE),
+('b0000001-0000-0000-0000-000000000003', NULL, 'Đi lại', 'EXPENSE', 'Chi phí sinh hoạt', 'Bus', '#0EA5E9', TRUE),
+('b0000001-0000-0000-0000-000000000004', NULL, 'Học tập', 'EXPENSE', 'Phát triển bản thân', 'GraduationCap', '#8B5CF6', TRUE),
+('b0000001-0000-0000-0000-000000000005', NULL, 'Y tế', 'EXPENSE', 'Chi phí cố định', 'HeartPulse', '#EC4899', TRUE),
+('b0000001-0000-0000-0000-000000000006', NULL, 'Giải trí', 'EXPENSE', 'Chi phí linh hoạt', 'Gamepad2', '#22C55E', TRUE),
+('b0000001-0000-0000-0000-000000000007', NULL, 'Hóa đơn', 'EXPENSE', 'Chi phí cố định', 'Zap', '#6366F1', TRUE),
+('b0000001-0000-0000-0000-000000000008', NULL, 'Tiết kiệm', 'EXPENSE', 'Tích lũy & Đầu tư', 'Wallet', '#D97706', TRUE),
+('b0000001-0000-0000-0000-000000000009', NULL, 'Điện thoại', 'EXPENSE', 'Chi phí cố định', 'Smartphone', '#EC4899', FALSE),
+('b0000001-0000-0000-0000-000000000010', NULL, 'Làm đẹp', 'EXPENSE', 'Chi phí linh hoạt', 'Scissors', '#FB7185', FALSE),
+('b0000001-0000-0000-0000-000000000011', NULL, 'Thể thao', 'EXPENSE', 'Phát triển bản thân', 'Dumbbell', '#A855F7', FALSE),
+('b0000001-0000-0000-0000-000000000012', NULL, 'Giao lưu', 'EXPENSE', 'Chi phí linh hoạt', 'Users', '#38BDF8', FALSE),
+('b0000001-0000-0000-0000-000000000013', NULL, 'Quần áo', 'EXPENSE', 'Chi phí sinh hoạt', 'Shirt', '#FB923C', FALSE),
+('b0000001-0000-0000-0000-000000000014', NULL, 'Cà phê', 'EXPENSE', 'Chi phí sinh hoạt', 'Coffee', '#B45309', FALSE),
+('b0000001-0000-0000-0000-000000000015', NULL, 'Gia đình', 'EXPENSE', 'Chi phí cố định', 'Home', '#EC4899', FALSE),
+('b0000001-0000-0000-0000-000000000016', NULL, 'Khác', 'EXPENSE', 'Chi phí khác', 'Package', '#6B7280', FALSE)
+ON CONFLICT (id) DO NOTHING;
 
--- Nhóm Thu nhập (INCOME)
+-- Nhóm Thu nhập (INCOME — 8 nguồn phổ biến is_popular = TRUE)
 INSERT INTO categories (id, user_id, name, type, group_name, icon_url, color_code, is_popular) VALUES
-('b0000002-0000-0000-0000-000000000001', NULL, 'Tiền lương', 'INCOME', 'Thu nhập chính', 'wallet', '#52C41A', TRUE),
-('b0000002-0000-0000-0000-000000000002', NULL, 'Tiền thưởng', 'INCOME', 'Thu nhập phụ', 'award', '#FADB14', TRUE),
-('b0000002-0000-0000-0000-000000000003', NULL, 'Thu nợ bill', 'INCOME', 'Thu nợ & Chia tiền', 'hand-coins', '#13C2C2', TRUE),
-('b0000002-0000-0000-0000-000000000004', NULL, 'Đầu tư', 'INCOME', 'Đầu tư', 'chart-line', '#2F54EB', FALSE),
-('b0000002-0000-0000-0000-000000000005', NULL, 'Khác', 'INCOME', 'Thu nhập khác', 'ellipsis', '#8C8C8C', FALSE);
+('b0000002-0000-0000-0000-000000000001', NULL, 'Tiền lương', 'INCOME', 'Thu nhập chính', 'Briefcase', '#10B981', TRUE),
+('b0000002-0000-0000-0000-000000000002', NULL, 'Thưởng KPI', 'INCOME', 'Thu nhập phụ', 'Sparkles', '#F59E0B', TRUE),
+('b0000002-0000-0000-0000-000000000003', NULL, 'Làm thêm', 'INCOME', 'Thu nhập phụ', 'Laptop', '#6366F1', TRUE),
+('b0000002-0000-0000-0000-000000000004', NULL, 'Đầu tư', 'INCOME', 'Đầu tư', 'TrendingUp', '#059669', TRUE),
+('b0000002-0000-0000-0000-000000000005', NULL, 'Thu nợ bill', 'INCOME', 'Thu nợ & Chia tiền', 'Users', '#0EA5E9', TRUE),
+('b0000002-0000-0000-0000-000000000006', NULL, 'Tiền lãi', 'INCOME', 'Đầu tư', 'Wallet', '#EC4899', TRUE),
+('b0000002-0000-0000-0000-000000000007', NULL, 'Quà tặng', 'INCOME', 'Thu nhập khác', 'Gift', '#FB7185', TRUE),
+('b0000002-0000-0000-0000-000000000008', NULL, 'Thu khác', 'INCOME', 'Thu nhập khác', 'Package', '#6B7280', TRUE)
+ON CONFLICT (id) DO NOTHING;

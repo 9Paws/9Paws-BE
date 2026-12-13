@@ -13,6 +13,7 @@ spring:
         default_batch_fetch_size: 50
 
   flyway:
+    locations: classpath:db/migration,classpath:db/seed
     baseline-version: 0
 
 app:
