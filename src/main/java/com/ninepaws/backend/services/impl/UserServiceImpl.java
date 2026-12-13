@@ -12,6 +12,7 @@ import com.ninepaws.backend.exceptions.error.UserErrorCode;
 import com.ninepaws.backend.repositories.UserRepository;
 import com.ninepaws.backend.security.oauth.GoogleTokenPayload;
 import com.ninepaws.backend.security.oauth.GoogleTokenVerifier;
+import com.ninepaws.backend.services.FileStorageService;
 import com.ninepaws.backend.services.UserService;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -19,10 +20,13 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
 @Service
@@ -34,6 +38,8 @@ public class UserServiceImpl implements UserService {
 
   private final UserRepository userRepository;
   private final GoogleTokenVerifier googleTokenVerifier;
+  private final FileStorageService fileStorageService;
+  private final TransactionTemplate transactionTemplate;
 
   @Override
   @Transactional(readOnly = true)
@@ -178,5 +184,54 @@ public class UserServiceImpl implements UserService {
     log.info("Successfully linked Google sub {} to user {}", payload.sub(), userId);
 
     return new LinkGoogleAccountResponse(true, user.getEmail());
+  }
+
+  @Override
+  public UserProfileResponse uploadAvatar(UUID userId, MultipartFile file) {
+    findUserByIdOrThrow(userId);
+
+    String newAvatarUrl = fileStorageService.uploadAvatar(userId, file);
+    AtomicReference<String> oldUrlRef = new AtomicReference<>();
+    try {
+      UserProfileResponse response =
+          transactionTemplate.execute(
+              status -> {
+                User user = findUserByIdOrThrow(userId);
+                oldUrlRef.set(user.getAvatarUrl());
+                user.setAvatarUrl(newAvatarUrl);
+                userRepository.save(user);
+                return getCurrentUserProfile(userId);
+              });
+      fileStorageService.deleteAvatarIfManaged(oldUrlRef.get(), false);
+      return response;
+    } catch (RuntimeException ex) {
+      fileStorageService.deleteAvatarIfManaged(newAvatarUrl, false);
+      throw ex;
+    }
+  }
+
+  @Override
+  public UserProfileResponse deleteAvatar(UUID userId) {
+    AtomicReference<String> oldUrlRef = new AtomicReference<>();
+    UserProfileResponse response =
+        transactionTemplate.execute(
+            status -> {
+              User user = findUserByIdOrThrow(userId);
+              oldUrlRef.set(user.getAvatarUrl());
+              user.setAvatarUrl(null);
+              userRepository.save(user);
+              return getCurrentUserProfile(userId);
+            });
+    fileStorageService.deleteAvatarIfManaged(oldUrlRef.get(), false);
+    return response;
+  }
+
+  private User findUserByIdOrThrow(UUID userId) {
+    if (userId == null) {
+      throw new BaseAppException(UserErrorCode.USER_NOT_FOUND);
+    }
+    return userRepository
+        .findById(userId)
+        .orElseThrow(() -> new BaseAppException(UserErrorCode.USER_NOT_FOUND));
   }
 }

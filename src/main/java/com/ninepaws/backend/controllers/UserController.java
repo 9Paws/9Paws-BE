@@ -12,14 +12,18 @@ import com.ninepaws.backend.services.UserService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -58,5 +62,20 @@ public class UserController extends AbstractBaseController {
     LinkGoogleAccountResponse response =
         userService.linkGoogleAccount(currentUserId, request.idToken());
     return success(response, "Liên kết tài khoản Google thành công");
+  }
+
+  @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  public ResponseEntity<SingleResponse<UserProfileResponse>> uploadAvatar(
+      @RequestPart("file") MultipartFile file) {
+    UUID currentUserId = SecurityUtils.getCurrentUserId();
+    UserProfileResponse response = userService.uploadAvatar(currentUserId, file);
+    return success(response, "Cập nhật ảnh đại diện thành công");
+  }
+
+  @DeleteMapping("/me/avatar")
+  public ResponseEntity<SingleResponse<UserProfileResponse>> deleteAvatar() {
+    UUID currentUserId = SecurityUtils.getCurrentUserId();
+    UserProfileResponse response = userService.deleteAvatar(currentUserId);
+    return success(response, "Đã xóa ảnh đại diện");
   }
 }

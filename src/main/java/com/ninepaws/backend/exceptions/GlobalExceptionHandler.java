@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -257,6 +258,7 @@ public class GlobalExceptionHandler {
     HttpMessageNotReadableException.class,
     MissingRequestHeaderException.class,
     MissingServletRequestParameterException.class,
+    MissingServletRequestPartException.class,
     MethodArgumentTypeMismatchException.class
   })
   public ResponseEntity<ErrorResponse> handleBadRequestTypes(
