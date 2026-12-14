@@ -138,6 +138,10 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
         </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache5-client</artifactId>
+        </dependency>
         <!-- Lưu trữ Avatar, Icon danh mục / Heo đất -->
         <dependency>
             <groupId>com.cloudinary</groupId>
