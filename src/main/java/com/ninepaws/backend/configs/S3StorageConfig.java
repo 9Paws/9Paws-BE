@@ -12,6 +12,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
+import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
+import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
@@ -34,13 +37,31 @@ public class S3StorageConfig {
             StaticCredentialsProvider.create(
                 AwsBasicCredentials.create(
                     properties.accessKey().trim(), properties.secretKey().trim())))
-        .serviceConfiguration(
-            S3Configuration.builder().pathStyleAccessEnabled(properties.pathStyleAccess()).build())
+        .httpClientBuilder(
+            Apache5HttpClient.builder()
+                .connectionTimeout(Duration.ofSeconds(5))
+                .socketTimeout(Duration.ofSeconds(20))
+                .connectionAcquisitionTimeout(Duration.ofSeconds(5))
+                .connectionMaxIdleTime(Duration.ofSeconds(30))
+                .maxConnections(50)
+                .expectContinueEnabled(false)
+                .tcpKeepAlive(true))
+        .serviceConfiguration(buildS3Configuration(properties))
+        .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+        .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
         .overrideConfiguration(
             override ->
                 override
-                    .apiCallTimeout(Duration.ofSeconds(15))
-                    .apiCallAttemptTimeout(Duration.ofSeconds(10)))
+                    .apiCallTimeout(Duration.ofSeconds(30))
+                    .apiCallAttemptTimeout(Duration.ofSeconds(20)))
+        .build();
+  }
+
+  S3Configuration buildS3Configuration(S3StorageProperties properties) {
+    return S3Configuration.builder()
+        .pathStyleAccessEnabled(properties.pathStyleAccess())
+        .chunkedEncodingEnabled(false)
+        .expectContinueEnabled(false)
         .build();
   }
 
