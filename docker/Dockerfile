@@ -13,7 +13,7 @@ RUN groupadd --system appgroup && \
 WORKDIR /app
 COPY --from=builder /app/target/*.jar /app/app.jar
 RUN chown -R appuser:appgroup /app
-ENV JAVA_TOOL_OPTIONS="-XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=75.0 -Xmx450m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
+ENV JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true -XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=75.0 -Xmx450m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
 USER appuser
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
