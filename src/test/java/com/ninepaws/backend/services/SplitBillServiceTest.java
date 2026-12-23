@@ -19,13 +19,17 @@ import com.ninepaws.backend.dtos.splitbill.SplitBillSummaryResponse;
 import com.ninepaws.backend.entities.BillItem;
 import com.ninepaws.backend.entities.BillParticipant;
 import com.ninepaws.backend.entities.Category;
+import com.ninepaws.backend.entities.Notification;
 import com.ninepaws.backend.entities.Provider;
 import com.ninepaws.backend.entities.SplitBill;
 import com.ninepaws.backend.entities.Transaction;
 import com.ninepaws.backend.entities.User;
 import com.ninepaws.backend.entities.Wallet;
+import com.ninepaws.backend.enums.NotificationActionStatus;
+import com.ninepaws.backend.enums.NotificationType;
 import com.ninepaws.backend.enums.ParticipantPaymentStatus;
 import com.ninepaws.backend.enums.ProviderType;
+import com.ninepaws.backend.enums.SplitBillParticipantFilter;
 import com.ninepaws.backend.enums.SplitBillStatus;
 import com.ninepaws.backend.enums.SplitMethod;
 import com.ninepaws.backend.enums.TransactionSource;
@@ -37,6 +41,7 @@ import com.ninepaws.backend.exceptions.error.WalletErrorCode;
 import com.ninepaws.backend.repositories.BillItemRepository;
 import com.ninepaws.backend.repositories.BillItemShareRepository;
 import com.ninepaws.backend.repositories.BillParticipantRepository;
+import com.ninepaws.backend.repositories.NotificationRepository;
 import com.ninepaws.backend.repositories.ProviderRepository;
 import com.ninepaws.backend.repositories.SplitBillRepository;
 import com.ninepaws.backend.repositories.WalletRepository;
@@ -45,6 +50,7 @@ import com.ninepaws.backend.services.impl.SplitBillServiceImpl;
 import com.ninepaws.backend.services.impl.VietQrPayloadBuilder;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,6 +58,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -72,6 +79,7 @@ class SplitBillServiceTest {
   @Mock private BillItemShareRepository billItemShareRepository;
   @Mock private WalletRepository walletRepository;
   @Mock private ProviderRepository providerRepository;
+  @Mock private NotificationRepository notificationRepository;
   @Mock private TransactionLedgerService transactionLedgerService;
 
   private SplitBillServiceImpl splitBillService;
@@ -92,6 +100,7 @@ class SplitBillServiceTest {
             billItemShareRepository,
             walletRepository,
             providerRepository,
+            notificationRepository,
             transactionLedgerService,
             new SplitBillCalculator(),
             new VietQrPayloadBuilder());
@@ -402,8 +411,8 @@ class SplitBillServiceTest {
             any(Instant.class),
             eq(TransactionSource.SPLIT_BILL)))
         .thenReturn(incomeTx);
-    when(billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatus(
-            billId, ParticipantPaymentStatus.UNPAID))
+    when(billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+            eq(billId), any()))
         .thenReturn(false);
     when(splitBillRepository.findByIdAndUserIdWithWallet(billId, userId))
         .thenReturn(Optional.of(bill));
@@ -473,12 +482,22 @@ class SplitBillServiceTest {
     verify(splitBillRepository, never()).delete(any());
 
     when(billParticipantRepository.existsByBillIdAndTransactionIsNotNull(billId)).thenReturn(false);
-    when(billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusNot(
-            billId, ParticipantPaymentStatus.UNPAID))
+    when(billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+            eq(billId), any()))
         .thenReturn(false);
 
     splitBillService.deleteSplitBill(userId, billId);
     verify(splitBillRepository).delete(bill);
+    ArgumentCaptor<Collection<ParticipantPaymentStatus>> statusCaptor =
+        ArgumentCaptor.forClass(Collection.class);
+    verify(billParticipantRepository)
+        .existsByBillIdAndIsHostFalseAndPaymentStatusIn(eq(billId), statusCaptor.capture());
+    assertThat(statusCaptor.getValue())
+        .containsExactlyInAnyOrder(
+            ParticipantPaymentStatus.PAID_BY_HOST,
+            ParticipantPaymentStatus.PAID_TRANSFER,
+            ParticipantPaymentStatus.PAID_CASH)
+        .doesNotContain(ParticipantPaymentStatus.PENDING_CONFIRMATION);
   }
 
   @Test
@@ -692,5 +711,219 @@ class SplitBillServiceTest {
         .isInstanceOf(BaseAppException.class)
         .extracting("errorCode")
         .isEqualTo(WalletErrorCode.WALLET_ARCHIVED);
+  }
+
+  @Test
+  @DisplayName(
+      "Public confirm-transfer transitions UNPAID -> PENDING_CONFIRMATION idempotently, creates SPLIT_BILL_TRANSFER_PENDING notification, and guards host/settled")
+  void shouldHandlePublicConfirmTransferAndNotification() {
+    UUID billId = UUID.randomUUID();
+    UUID hostId = UUID.randomUUID();
+    UUID friendId = UUID.randomUUID();
+    String shareToken = "public_confirm_tok_123";
+
+    SplitBill bill =
+        SplitBill.builder()
+            .id(billId)
+            .receivingWallet(vcbWallet)
+            .title("Lẩu Haidilao cuối tuần")
+            .totalAmount(new BigDecimal("500000.00"))
+            .splitMethod(SplitMethod.EQUAL)
+            .eventDate(Instant.now())
+            .vietqrBankBin("970436")
+            .vietqrAccountNo("1029384756")
+            .vietqrAccountName("TIEN")
+            .vietqrTransferMessage("HD Lau")
+            .shareToken(shareToken)
+            .status(SplitBillStatus.COLLECTING)
+            .build();
+    BillParticipant host =
+        BillParticipant.builder()
+            .id(hostId)
+            .bill(bill)
+            .name("Tiến")
+            .isHost(true)
+            .amountOwed(new BigDecimal("250000.00"))
+            .paymentStatus(ParticipantPaymentStatus.PAID_BY_HOST)
+            .build();
+    BillParticipant friend =
+        BillParticipant.builder()
+            .id(friendId)
+            .bill(bill)
+            .name("Nam")
+            .isHost(false)
+            .amountOwed(new BigDecimal("250000.00"))
+            .paymentStatus(ParticipantPaymentStatus.UNPAID)
+            .build();
+
+    when(splitBillRepository.findByShareTokenForUpdate(shareToken)).thenReturn(Optional.of(bill));
+    when(billParticipantRepository.findByIdAndBillIdForUpdate(friendId, billId))
+        .thenReturn(Optional.of(friend));
+    when(billParticipantRepository.findByIdAndBillIdForUpdate(hostId, billId))
+        .thenReturn(Optional.of(host));
+    when(billParticipantRepository.findByBillIdOrderByIsHostDescNameAscIdAsc(billId))
+        .thenReturn(List.of(host, friend));
+    when(providerRepository.findFirstByBinCodeOrderByIdAsc("970436"))
+        .thenReturn(Optional.of(vcbProvider));
+
+    // 1. UNPAID -> PENDING_CONFIRMATION creates 1 notification & keeps metrics unsettled + VietQR
+    // visible
+    PublicSplitBillResponse firstRes = splitBillService.confirmPublicTransfer(shareToken, friendId);
+    assertThat(friend.getPaymentStatus()).isEqualTo(ParticipantPaymentStatus.PENDING_CONFIRMATION);
+    assertThat(firstRes.collectedAmount()).isEqualByComparingTo("0.00");
+    assertThat(firstRes.paidFriendsCount()).isEqualTo(0);
+    assertThat(firstRes.participants().get(1).paymentStatus())
+        .isEqualTo(ParticipantPaymentStatus.PENDING_CONFIRMATION);
+    assertThat(firstRes.participants().get(1).vietqrPayload()).startsWith("000201010212");
+
+    ArgumentCaptor<Notification> notiCaptor = ArgumentCaptor.forClass(Notification.class);
+    verify(notificationRepository).saveAndFlush(notiCaptor.capture());
+    Notification savedNoti = notiCaptor.getValue();
+    assertThat(savedNoti.getUser()).isEqualTo(hostUser);
+    assertThat(savedNoti.getSplitBill()).isEqualTo(bill);
+    assertThat(savedNoti.getBillParticipant()).isEqualTo(friend);
+    assertThat(savedNoti.getType()).isEqualTo(NotificationType.SPLIT_BILL_TRANSFER_PENDING);
+    assertThat(savedNoti.getActionStatus()).isEqualTo(NotificationActionStatus.PENDING);
+    assertThat(savedNoti.isRead()).isFalse();
+    assertThat(savedNoti.getTitle()).contains("Nam");
+    assertThat(savedNoti.getContent()).contains("250.000 đ").contains("Lẩu Haidilao cuối tuần");
+
+    // 2. Idempotent retry while PENDING_CONFIRMATION must NOT save a second notification
+    PublicSplitBillResponse secondRes =
+        splitBillService.confirmPublicTransfer(shareToken, friendId);
+    assertThat(secondRes.participants().get(1).paymentStatus())
+        .isEqualTo(ParticipantPaymentStatus.PENDING_CONFIRMATION);
+    verify(notificationRepository, org.mockito.Mockito.times(1)).saveAndFlush(any());
+
+    // 3. Guards: host -> SPLIT_706, already settled -> SPLIT_711, unknown bill -> SPLIT_701,
+    // unknown participant -> SPLIT_702
+    assertThatThrownBy(() -> splitBillService.confirmPublicTransfer(shareToken, hostId))
+        .isInstanceOf(BaseAppException.class)
+        .extracting("errorCode")
+        .isEqualTo(SplitBillErrorCode.SPLIT_HOST_PAYMENT_IMMUTABLE);
+
+    friend.setPaymentStatus(ParticipantPaymentStatus.PAID_TRANSFER);
+    assertThatThrownBy(() -> splitBillService.confirmPublicTransfer(shareToken, friendId))
+        .isInstanceOf(BaseAppException.class)
+        .extracting("errorCode")
+        .isEqualTo(SplitBillErrorCode.SPLIT_PARTICIPANT_ALREADY_PAID);
+
+    assertThatThrownBy(() -> splitBillService.confirmPublicTransfer(" ", friendId))
+        .isInstanceOf(BaseAppException.class)
+        .extracting("errorCode")
+        .isEqualTo(SplitBillErrorCode.SPLIT_BILL_NOT_FOUND);
+
+    UUID missingParticipantId = UUID.randomUUID();
+    when(billParticipantRepository.findByIdAndBillIdForUpdate(missingParticipantId, billId))
+        .thenReturn(Optional.empty());
+    assertThatThrownBy(
+            () -> splitBillService.confirmPublicTransfer(shareToken, missingParticipantId))
+        .isInstanceOf(BaseAppException.class)
+        .extracting("errorCode")
+        .isEqualTo(SplitBillErrorCode.SPLIT_PARTICIPANT_NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName(
+      "Host approving or rejecting PENDING_CONFIRMATION resolves notification (CONFIRMED/SKIPPED), updates ledger correctly, and respects UNPAID/PAID filter")
+  void shouldApproveOrRejectPendingConfirmationAndUpdateNotification() {
+    UUID billId = UUID.randomUUID();
+    UUID friendId = UUID.randomUUID();
+    SplitBill bill =
+        SplitBill.builder()
+            .id(billId)
+            .receivingWallet(vcbWallet)
+            .title("Cafe cuối tuần")
+            .totalAmount(new BigDecimal("100000.00"))
+            .splitMethod(SplitMethod.EQUAL)
+            .eventDate(Instant.now())
+            .vietqrBankBin("970436")
+            .vietqrAccountNo("1029384756")
+            .vietqrAccountName("TIEN")
+            .shareToken("tok_approve_reject")
+            .status(SplitBillStatus.COLLECTING)
+            .build();
+    BillParticipant host =
+        BillParticipant.builder()
+            .id(UUID.randomUUID())
+            .bill(bill)
+            .name("Tiến")
+            .isHost(true)
+            .amountOwed(new BigDecimal("50000.00"))
+            .paymentStatus(ParticipantPaymentStatus.PAID_BY_HOST)
+            .build();
+    BillParticipant friend =
+        BillParticipant.builder()
+            .id(friendId)
+            .bill(bill)
+            .name("An")
+            .isHost(false)
+            .amountOwed(new BigDecimal("50000.00"))
+            .paymentStatus(ParticipantPaymentStatus.PENDING_CONFIRMATION)
+            .build();
+
+    when(splitBillRepository.findByIdAndUserIdForUpdate(billId, userId))
+        .thenReturn(Optional.of(bill));
+    when(billParticipantRepository.findByIdAndBillIdForUpdate(friendId, billId))
+        .thenReturn(Optional.of(friend));
+    when(splitBillRepository.findByIdAndUserIdWithWallet(billId, userId))
+        .thenReturn(Optional.of(bill));
+    when(billParticipantRepository.findByBillIdOrderByIsHostDescNameAscIdAsc(billId))
+        .thenReturn(List.of(host, friend));
+    when(providerRepository.findFirstByBinCodeOrderByIdAsc("970436"))
+        .thenReturn(Optional.of(vcbProvider));
+
+    // Reject PENDING_CONFIRMATION -> UNPAID: no ledger tx, resolves notification as SKIPPED
+    splitBillService.updateParticipantPaymentStatus(
+        userId, billId, friendId, ParticipantPaymentStatus.UNPAID);
+    assertThat(friend.getPaymentStatus()).isEqualTo(ParticipantPaymentStatus.UNPAID);
+    verify(transactionLedgerService, never())
+        .recordTransaction(any(), any(), any(), any(), any(), any(), any(), any());
+    verify(notificationRepository)
+        .updatePendingSplitBillNotifications(
+            userId, billId, friendId, NotificationActionStatus.SKIPPED);
+
+    // Move back to PENDING_CONFIRMATION and verify filter UNPAID includes it while PAID excludes it
+    friend.setPaymentStatus(ParticipantPaymentStatus.PENDING_CONFIRMATION);
+    SplitBillDetailResponse unpaidView =
+        splitBillService.getSplitBillDetail(userId, billId, SplitBillParticipantFilter.UNPAID);
+    assertThat(unpaidView.participants()).extracting("name").containsExactly("An");
+    SplitBillDetailResponse paidView =
+        splitBillService.getSplitBillDetail(userId, billId, SplitBillParticipantFilter.PAID);
+    assertThat(paidView.participants()).extracting("name").containsExactly("Tiến");
+
+    // Approve PENDING_CONFIRMATION -> PAID_TRANSFER: records INCOME tx, completes bill, marks
+    // notification CONFIRMED
+    Transaction incomeTx =
+        Transaction.builder()
+            .id(UUID.randomUUID())
+            .wallet(vcbWallet)
+            .category(Category.builder().id(COLLECTION_CAT_ID).name("Thu nợ bill").build())
+            .type(TransactionType.INCOME)
+            .amount(new BigDecimal("50000.00"))
+            .source(TransactionSource.SPLIT_BILL)
+            .build();
+    when(transactionLedgerService.recordTransaction(
+            eq(userId),
+            eq(vcbWallet.getId()),
+            eq(COLLECTION_CAT_ID),
+            eq(TransactionType.INCOME),
+            eq(new BigDecimal("50000.00")),
+            eq("Cafe cuối tuần (An)"),
+            any(Instant.class),
+            eq(TransactionSource.SPLIT_BILL)))
+        .thenReturn(incomeTx);
+    when(billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+            eq(billId), any()))
+        .thenReturn(false);
+
+    SplitBillDetailResponse approved =
+        splitBillService.updateParticipantPaymentStatus(
+            userId, billId, friendId, ParticipantPaymentStatus.PAID_TRANSFER);
+    assertThat(approved.status()).isEqualTo(SplitBillStatus.COMPLETED);
+    assertThat(approved.paidFriendsCount()).isEqualTo(1);
+    verify(notificationRepository)
+        .updatePendingSplitBillNotifications(
+            userId, billId, friendId, NotificationActionStatus.CONFIRMED);
   }
 }

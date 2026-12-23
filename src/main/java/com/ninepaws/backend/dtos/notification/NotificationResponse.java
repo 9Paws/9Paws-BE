@@ -21,6 +21,8 @@ public record NotificationResponse(
     UUID recurringTemplateId,
     UUID budgetId,
     UUID createdTransactionId,
+    UUID splitBillId,
+    UUID participantId,
     TransactionType recurringType,
     BigDecimal estimatedAmount,
     TransactionWalletSummary wallet,
@@ -52,6 +54,10 @@ public record NotificationResponse(
         notification.getBudget() != null ? notification.getBudget().getId() : null,
         notification.getCreatedTransaction() != null
             ? notification.getCreatedTransaction().getId()
+            : null,
+        notification.getSplitBill() != null ? notification.getSplitBill().getId() : null,
+        notification.getBillParticipant() != null
+            ? notification.getBillParticipant().getId()
             : null,
         recurringType,
         estimatedAmount,

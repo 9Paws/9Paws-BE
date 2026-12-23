@@ -26,4 +26,6 @@ public interface SplitBillService {
   void deleteSplitBill(UUID userId, UUID billId);
 
   PublicSplitBillResponse getPublicSplitBill(String shareToken);
+
+  PublicSplitBillResponse confirmPublicTransfer(String shareToken, UUID participantId);
 }

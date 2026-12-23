@@ -1,6 +1,7 @@
 package com.ninepaws.backend.repositories;
 
 import com.ninepaws.backend.entities.Notification;
+import com.ninepaws.backend.enums.NotificationActionStatus;
 import com.ninepaws.backend.enums.NotificationType;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
@@ -35,6 +36,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
       LEFT JOIN FETCH w.provider p
       LEFT JOIN FETCH rt.category c
       LEFT JOIN FETCH n.createdTransaction tx
+      LEFT JOIN FETCH n.splitBill sb
+      LEFT JOIN FETCH n.billParticipant bp
       WHERE n.user.id = :userId
         AND (:type IS NULL OR n.type = :type)
         AND (:unreadOnly IS NULL OR :unreadOnly = false OR n.isRead = false)
@@ -61,4 +64,21 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("UPDATE Notification n SET n.isRead = true WHERE n.user.id = :userId AND n.isRead = false")
   int markAllAsReadByUserId(@Param("userId") UUID userId);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      """
+      UPDATE Notification n
+      SET n.actionStatus = :targetStatus, n.isRead = true
+      WHERE n.user.id = :userId
+        AND n.splitBill.id = :splitBillId
+        AND n.billParticipant.id = :participantId
+        AND n.type = com.ninepaws.backend.enums.NotificationType.SPLIT_BILL_TRANSFER_PENDING
+        AND n.actionStatus = com.ninepaws.backend.enums.NotificationActionStatus.PENDING
+      """)
+  int updatePendingSplitBillNotifications(
+      @Param("userId") UUID userId,
+      @Param("splitBillId") UUID splitBillId,
+      @Param("participantId") UUID participantId,
+      @Param("targetStatus") NotificationActionStatus targetStatus);
 }

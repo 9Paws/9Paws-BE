@@ -85,4 +85,8 @@ public interface SplitBillRepository extends JpaRepository<SplitBill, UUID> {
       WHERE sb.shareToken = :shareToken
       """)
   Optional<SplitBill> findByShareTokenWithDetails(@Param("shareToken") String shareToken);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT sb FROM SplitBill sb WHERE sb.shareToken = :shareToken")
+  Optional<SplitBill> findByShareTokenForUpdate(@Param("shareToken") String shareToken);
 }

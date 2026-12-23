@@ -38,4 +38,7 @@ public interface BillParticipantRepository extends JpaRepository<BillParticipant
 
   boolean existsByBillIdAndIsHostFalseAndPaymentStatusNot(
       UUID billId, ParticipantPaymentStatus status);
+
+  boolean existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+      UUID billId, Collection<ParticipantPaymentStatus> statuses);
 }
