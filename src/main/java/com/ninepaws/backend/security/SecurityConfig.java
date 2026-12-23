@@ -104,6 +104,10 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/v1/public/**")
                     .permitAll()
                     .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/public/split-bills/*/participants/*/confirm-transfer")
+                    .permitAll()
+                    .requestMatchers(
                         "/api/v1/auth/logout",
                         "/api/v1/auth/logout-all",
                         "/api/v1/auth/change-password")
