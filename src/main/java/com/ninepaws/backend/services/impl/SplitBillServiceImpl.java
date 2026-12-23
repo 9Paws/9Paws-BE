@@ -14,10 +14,13 @@ import com.ninepaws.backend.dtos.transaction.TransactionWalletSummary;
 import com.ninepaws.backend.entities.BillItem;
 import com.ninepaws.backend.entities.BillItemShare;
 import com.ninepaws.backend.entities.BillParticipant;
+import com.ninepaws.backend.entities.Notification;
 import com.ninepaws.backend.entities.Provider;
 import com.ninepaws.backend.entities.SplitBill;
 import com.ninepaws.backend.entities.Transaction;
 import com.ninepaws.backend.entities.Wallet;
+import com.ninepaws.backend.enums.NotificationActionStatus;
+import com.ninepaws.backend.enums.NotificationType;
 import com.ninepaws.backend.enums.ParticipantPaymentStatus;
 import com.ninepaws.backend.enums.SplitBillParticipantFilter;
 import com.ninepaws.backend.enums.SplitBillStatus;
@@ -30,6 +33,7 @@ import com.ninepaws.backend.exceptions.error.WalletErrorCode;
 import com.ninepaws.backend.repositories.BillItemRepository;
 import com.ninepaws.backend.repositories.BillItemShareRepository;
 import com.ninepaws.backend.repositories.BillParticipantRepository;
+import com.ninepaws.backend.repositories.NotificationRepository;
 import com.ninepaws.backend.repositories.ProviderRepository;
 import com.ninepaws.backend.repositories.SplitBillRepository;
 import com.ninepaws.backend.repositories.WalletRepository;
@@ -46,14 +50,17 @@ import com.ninepaws.backend.utils.QueryUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -69,7 +76,16 @@ public class SplitBillServiceImpl implements SplitBillService {
   private static final int MAX_PAGE_SIZE = 100;
   private static final int SHARE_TOKEN_BYTES = 24;
   private static final int MAX_NOTE_LENGTH = 255;
+  private static final int MAX_NOTIFICATION_TITLE_LENGTH = 200;
+  private static final Locale VN_LOCALE = Locale.of("vi", "VN");
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+  private static final Set<ParticipantPaymentStatus> UNSETTLED_STATUSES =
+      EnumSet.of(ParticipantPaymentStatus.UNPAID, ParticipantPaymentStatus.PENDING_CONFIRMATION);
+  private static final Set<ParticipantPaymentStatus> SETTLED_STATUSES =
+      EnumSet.of(
+          ParticipantPaymentStatus.PAID_BY_HOST,
+          ParticipantPaymentStatus.PAID_TRANSFER,
+          ParticipantPaymentStatus.PAID_CASH);
 
   private static final UUID SYSTEM_FOOD_CATEGORY_ID =
       UUID.fromString("b0000001-0000-0000-0000-000000000001");
@@ -96,6 +112,7 @@ public class SplitBillServiceImpl implements SplitBillService {
   private final BillItemShareRepository billItemShareRepository;
   private final WalletRepository walletRepository;
   private final ProviderRepository providerRepository;
+  private final NotificationRepository notificationRepository;
   private final TransactionLedgerService transactionLedgerService;
   private final SplitBillCalculator splitBillCalculator;
   private final VietQrPayloadBuilder vietQrPayloadBuilder;
@@ -332,13 +349,14 @@ public class SplitBillServiceImpl implements SplitBillService {
       return getSplitBillDetail(userId, billId, SplitBillParticipantFilter.ALL);
     }
 
-    if ((currentStatus == ParticipantPaymentStatus.UNPAID
-            || targetStatus == ParticipantPaymentStatus.UNPAID)
-        && bill.getReceivingWallet().isArchived()) {
+    boolean currentlyUnsettled = isUnsettled(currentStatus);
+    boolean targetUnsettled = isUnsettled(targetStatus);
+
+    if (currentlyUnsettled != targetUnsettled && bill.getReceivingWallet().isArchived()) {
       throw new BaseAppException(WalletErrorCode.WALLET_ARCHIVED);
     }
 
-    if (currentStatus == ParticipantPaymentStatus.UNPAID) {
+    if (currentlyUnsettled && !targetUnsettled) {
       if (participant.getAmountOwed().compareTo(BigDecimal.ZERO) > 0) {
         String note =
             truncate(bill.getTitle() + " (" + participant.getName() + ")", MAX_NOTE_LENGTH);
@@ -358,16 +376,18 @@ public class SplitBillServiceImpl implements SplitBillService {
       participant.setPaidAt(Instant.now());
       billParticipantRepository.saveAndFlush(participant);
 
-      if (!billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatus(
-          billId, ParticipantPaymentStatus.UNPAID)) {
+      if (!billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+          billId, UNSETTLED_STATUSES)) {
         bill.setStatus(SplitBillStatus.COMPLETED);
         splitBillRepository.save(bill);
       }
-    } else if (targetStatus == ParticipantPaymentStatus.UNPAID) {
+      notificationRepository.updatePendingSplitBillNotifications(
+          userId, billId, participantId, NotificationActionStatus.CONFIRMED);
+    } else if (!currentlyUnsettled && targetUnsettled) {
       Transaction existingTx = participant.getTransaction();
       UUID txId = existingTx != null ? existingTx.getId() : null;
       participant.setTransaction(null);
-      participant.setPaymentStatus(ParticipantPaymentStatus.UNPAID);
+      participant.setPaymentStatus(targetStatus);
       participant.setPaidAt(null);
       billParticipantRepository.saveAndFlush(participant);
 
@@ -377,6 +397,15 @@ public class SplitBillServiceImpl implements SplitBillService {
       if (bill.getStatus() != SplitBillStatus.COLLECTING) {
         bill.setStatus(SplitBillStatus.COLLECTING);
         splitBillRepository.save(bill);
+      }
+    } else if (currentlyUnsettled) {
+      // PENDING_CONFIRMATION <-> UNPAID: update status without mutating ledger
+      participant.setPaymentStatus(targetStatus);
+      billParticipantRepository.saveAndFlush(participant);
+      if (currentStatus == ParticipantPaymentStatus.PENDING_CONFIRMATION
+          && targetStatus == ParticipantPaymentStatus.UNPAID) {
+        notificationRepository.updatePendingSplitBillNotifications(
+            userId, billId, participantId, NotificationActionStatus.SKIPPED);
       }
     } else {
       // PAID_TRANSFER <-> PAID_CASH: update method cleanly without duplicating income transaction
@@ -407,8 +436,8 @@ public class SplitBillServiceImpl implements SplitBillService {
             .orElseThrow(() -> new BaseAppException(SplitBillErrorCode.SPLIT_BILL_NOT_FOUND));
 
     if (billParticipantRepository.existsByBillIdAndTransactionIsNotNull(billId)
-        || billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusNot(
-            billId, ParticipantPaymentStatus.UNPAID)) {
+        || billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+            billId, SETTLED_STATUSES)) {
       throw new BaseAppException(SplitBillErrorCode.SPLIT_BILL_HAS_SETTLED_PAYMENTS);
     }
 
@@ -427,6 +456,64 @@ public class SplitBillServiceImpl implements SplitBillService {
             .findByShareTokenWithDetails(shareToken.trim())
             .orElseThrow(() -> new BaseAppException(SplitBillErrorCode.SPLIT_BILL_NOT_FOUND));
 
+    return buildPublicSplitBillResponse(bill);
+  }
+
+  @Override
+  @Transactional
+  public PublicSplitBillResponse confirmPublicTransfer(String shareToken, UUID participantId) {
+    if (shareToken == null || shareToken.isBlank()) {
+      throw new BaseAppException(SplitBillErrorCode.SPLIT_BILL_NOT_FOUND);
+    }
+
+    SplitBill bill =
+        splitBillRepository
+            .findByShareTokenForUpdate(shareToken.trim())
+            .orElseThrow(() -> new BaseAppException(SplitBillErrorCode.SPLIT_BILL_NOT_FOUND));
+
+    BillParticipant participant =
+        billParticipantRepository
+            .findByIdAndBillIdForUpdate(participantId, bill.getId())
+            .orElseThrow(
+                () -> new BaseAppException(SplitBillErrorCode.SPLIT_PARTICIPANT_NOT_FOUND));
+
+    if (participant.isHost()) {
+      throw new BaseAppException(SplitBillErrorCode.SPLIT_HOST_PAYMENT_IMMUTABLE);
+    }
+
+    ParticipantPaymentStatus currentStatus = participant.getPaymentStatus();
+    if (currentStatus == ParticipantPaymentStatus.PENDING_CONFIRMATION) {
+      return buildPublicSplitBillResponse(bill);
+    }
+    if (isSettled(currentStatus)) {
+      throw new BaseAppException(SplitBillErrorCode.SPLIT_PARTICIPANT_ALREADY_PAID);
+    }
+
+    participant.setPaymentStatus(ParticipantPaymentStatus.PENDING_CONFIRMATION);
+    billParticipantRepository.saveAndFlush(participant);
+
+    Notification notification =
+        Notification.builder()
+            .user(bill.getReceivingWallet().getUser())
+            .splitBill(bill)
+            .billParticipant(participant)
+            .type(NotificationType.SPLIT_BILL_TRANSFER_PENDING)
+            .title(
+                truncate(
+                    participant.getName() + " báo đã chuyển khoản", MAX_NOTIFICATION_TITLE_LENGTH))
+            .content(
+                String.format(
+                    "%s báo đã chuyển %s cho hóa đơn \"%s\". Vui lòng kiểm tra tài khoản và xác nhận.",
+                    participant.getName(), formatVnd(participant.getAmountOwed()), bill.getTitle()))
+            .actionStatus(NotificationActionStatus.PENDING)
+            .isRead(false)
+            .build();
+    notificationRepository.saveAndFlush(notification);
+
+    return buildPublicSplitBillResponse(bill);
+  }
+
+  private PublicSplitBillResponse buildPublicSplitBillResponse(SplitBill bill) {
     List<BillParticipant> participants =
         billParticipantRepository.findByBillIdOrderByIsHostDescNameAscIdAsc(bill.getId());
     FriendProgressMetrics metrics = computeMetrics(participants);
@@ -580,7 +667,7 @@ public class SplitBillServiceImpl implements SplitBillService {
     int paidCount = 0;
 
     for (BillParticipant p : participants) {
-      boolean isPaid = p.getPaymentStatus() != ParticipantPaymentStatus.UNPAID;
+      boolean isPaid = isSettled(p.getPaymentStatus());
       if (isPaid) {
         paidCount++;
       } else {
@@ -624,14 +711,28 @@ public class SplitBillServiceImpl implements SplitBillService {
   private boolean matchesFilter(BillParticipant p, SplitBillParticipantFilter filter) {
     return switch (filter) {
       case ALL -> true;
-      case UNPAID -> p.getPaymentStatus() == ParticipantPaymentStatus.UNPAID;
-      case PAID -> p.getPaymentStatus() != ParticipantPaymentStatus.UNPAID;
+      case UNPAID -> isUnsettled(p.getPaymentStatus());
+      case PAID -> isSettled(p.getPaymentStatus());
     };
+  }
+
+  private boolean isUnsettled(ParticipantPaymentStatus status) {
+    return status != null && UNSETTLED_STATUSES.contains(status);
+  }
+
+  private boolean isSettled(ParticipantPaymentStatus status) {
+    return status != null && SETTLED_STATUSES.contains(status);
+  }
+
+  private String formatVnd(BigDecimal amount) {
+    NumberFormat nf = NumberFormat.getNumberInstance(VN_LOCALE);
+    nf.setMaximumFractionDigits(2);
+    return nf.format(amount != null ? amount : BigDecimal.ZERO) + " đ";
   }
 
   private String buildVietQrForParticipant(SplitBill bill, BillParticipant participant) {
     if (participant.isHost()
-        || participant.getPaymentStatus() != ParticipantPaymentStatus.UNPAID
+        || !isUnsettled(participant.getPaymentStatus())
         || participant.getAmountOwed().compareTo(BigDecimal.ZERO) <= 0) {
       return null;
     }

@@ -33,7 +33,9 @@ public enum SplitBillErrorCode implements AppErrorCode {
       "SPLIT_708", "Vui lòng chọn ngân hàng có hỗ trợ mã BIN VietQR", HttpStatus.BAD_REQUEST),
   SPLIT_STATUS_TRANSITION_INVALID(
       "SPLIT_709", "Trạng thái thanh toán mục tiêu không hợp lệ", HttpStatus.BAD_REQUEST),
-  SPLIT_AMOUNT_INVALID("SPLIT_710", "Số tiền chia bill không hợp lệ", HttpStatus.BAD_REQUEST);
+  SPLIT_AMOUNT_INVALID("SPLIT_710", "Số tiền chia bill không hợp lệ", HttpStatus.BAD_REQUEST),
+  SPLIT_PARTICIPANT_ALREADY_PAID(
+      "SPLIT_711", "Thành viên này đã được xác nhận thanh toán trước đó", HttpStatus.CONFLICT);
 
   private final String errorCode;
   private final String message;
