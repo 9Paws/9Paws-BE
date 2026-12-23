@@ -48,6 +48,14 @@ public class Notification extends BaseEntity {
   @JoinColumn(name = "created_transaction_id", unique = true)
   private Transaction createdTransaction;
 
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "split_bill_id")
+  private SplitBill splitBill;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "participant_id")
+  private BillParticipant billParticipant;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "type", nullable = false, length = 30)
   private NotificationType type;
