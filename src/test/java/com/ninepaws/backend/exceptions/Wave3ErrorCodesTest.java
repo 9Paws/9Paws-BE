@@ -34,7 +34,7 @@ class Wave3ErrorCodesTest {
   void shouldDefineWave3ErrorCodes() {
     assertThat(RecurringErrorCode.values()).hasSize(6);
     assertThat(NotificationErrorCode.values()).hasSize(5);
-    assertThat(SplitBillErrorCode.values()).hasSize(10);
+    assertThat(SplitBillErrorCode.values()).hasSize(11);
 
     Set<String> allCodes = new HashSet<>();
     Stream.of(
@@ -93,5 +93,9 @@ class Wave3ErrorCodesTest {
     assertThat(SplitBillErrorCode.SPLIT_AMOUNT_INVALID.getErrorCode()).isEqualTo("SPLIT_710");
     assertThat(SplitBillErrorCode.SPLIT_AMOUNT_INVALID.getHttpStatus())
         .isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(SplitBillErrorCode.SPLIT_PARTICIPANT_ALREADY_PAID.getErrorCode())
+        .isEqualTo("SPLIT_711");
+    assertThat(SplitBillErrorCode.SPLIT_PARTICIPANT_ALREADY_PAID.getHttpStatus())
+        .isEqualTo(HttpStatus.CONFLICT);
   }
 }

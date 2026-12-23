@@ -72,6 +72,8 @@ class NotificationControllerTest {
   @DisplayName("GET, unread-count, mark-read, confirm (with/without body) and skip work cleanly")
   void shouldSupportAllNotificationEndpoints() throws Exception {
     UUID id = UUID.randomUUID();
+    UUID splitBillId = UUID.randomUUID();
+    UUID participantId = UUID.randomUUID();
     NotificationResponse sample =
         new NotificationResponse(
             id,
@@ -84,13 +86,36 @@ class NotificationControllerTest {
             null,
             null,
             null,
+            null,
+            null,
             new BigDecimal("500000.00"),
+            null,
+            null,
+            Instant.now());
+    NotificationResponse splitBillPending =
+        new NotificationResponse(
+            UUID.randomUUID(),
+            NotificationType.SPLIT_BILL_TRANSFER_PENDING,
+            "Nam báo đã chuyển khoản",
+            "Nam báo đã chuyển 250.000 đ cho hóa đơn Lẩu.",
+            NotificationActionStatus.PENDING,
+            false,
+            null,
+            null,
+            null,
+            splitBillId,
+            participantId,
+            null,
+            null,
             null,
             null,
             Instant.now());
 
     when(notificationService.getNotifications(userId, NotificationType.RECURRING_DUE, false, 0, 20))
         .thenReturn(new PageImpl<>(List.of(sample), PageRequest.of(0, 20), 1));
+    when(notificationService.getNotifications(
+            userId, NotificationType.SPLIT_BILL_TRANSFER_PENDING, true, 0, 20))
+        .thenReturn(new PageImpl<>(List.of(splitBillPending), PageRequest.of(0, 20), 1));
     when(notificationService.getUnreadCount(userId)).thenReturn(new UnreadCountResponse(4));
     when(notificationService.markAsRead(userId, id)).thenReturn(sample);
     doNothing().when(notificationService).markAllAsRead(userId);
@@ -106,6 +131,17 @@ class NotificationControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.httpStatus").value(200))
         .andExpect(jsonPath("$.data.items[0].title").value("Đến hạn: Tiền điện"));
+
+    mockMvc
+        .perform(
+            get("/api/v1/notifications")
+                .param("type", "SPLIT_BILL_TRANSFER_PENDING")
+                .param("unreadOnly", "true"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.httpStatus").value(200))
+        .andExpect(jsonPath("$.data.items[0].splitBillId").value(splitBillId.toString()))
+        .andExpect(jsonPath("$.data.items[0].participantId").value(participantId.toString()))
+        .andExpect(jsonPath("$.data.items[0].type").value("SPLIT_BILL_TRANSFER_PENDING"));
 
     mockMvc
         .perform(get("/api/v1/notifications/unread-count"))

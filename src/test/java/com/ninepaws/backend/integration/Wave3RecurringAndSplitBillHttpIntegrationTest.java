@@ -406,7 +406,59 @@ class Wave3RecurringAndSplitBillHttpIntegrationTest {
         .andExpect(jsonPath("$.data.userId").doesNotExist())
         .andExpect(jsonPath("$.data.participants[0].transactionId").doesNotExist());
 
-    // Settle friend1 via PAID_TRANSFER -> credits 333,333.00 to VCB (3,883,333.00)
+    // Public POST confirm-transfer WITHOUT JWT moves friend1 to PENDING_CONFIRMATION without
+    // touching wallet
+    mockMvc
+        .perform(
+            post(
+                "/api/v1/public/split-bills/{shareToken}/participants/{participantId}/confirm-transfer",
+                shareToken,
+                friend1Id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("COLLECTING"))
+        .andExpect(jsonPath("$.data.paidFriendsCount").value(0))
+        .andExpect(jsonPath("$.data.participants[1].paymentStatus").value("PENDING_CONFIRMATION"))
+        .andExpect(jsonPath("$.data.participants[1].vietqrPayload").isNotEmpty());
+
+    mockMvc
+        .perform(get("/api/v1/wallets/{id}", vcbWalletId).header(HttpHeaders.AUTHORIZATION, tokenA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.balance").value(3550000.00));
+
+    // Host sees unread SPLIT_BILL_TRANSFER_PENDING notification with splitBillId & participantId
+    mockMvc
+        .perform(
+            get("/api/v1/notifications")
+                .header(HttpHeaders.AUTHORIZATION, tokenA)
+                .param("type", "SPLIT_BILL_TRANSFER_PENDING")
+                .param("unreadOnly", "true"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items.length()").value(1))
+        .andExpect(jsonPath("$.data.items[0].splitBillId").value(billId.toString()))
+        .andExpect(jsonPath("$.data.items[0].participantId").value(friend1Id.toString()))
+        .andExpect(jsonPath("$.data.items[0].actionStatus").value("PENDING"))
+        .andExpect(jsonPath("$.data.items[0].isRead").value(false));
+
+    // Duplicate public confirm-transfer is idempotent (still 1 notification)
+    mockMvc
+        .perform(
+            post(
+                "/api/v1/public/split-bills/{shareToken}/participants/{participantId}/confirm-transfer",
+                shareToken,
+                friend1Id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.participants[1].paymentStatus").value("PENDING_CONFIRMATION"));
+
+    mockMvc
+        .perform(
+            get("/api/v1/notifications")
+                .header(HttpHeaders.AUTHORIZATION, tokenA)
+                .param("type", "SPLIT_BILL_TRANSFER_PENDING"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items.length()").value(1));
+
+    // Settle friend1 via PAID_TRANSFER -> credits 333,333.00 to VCB (3,883,333.00) & marks
+    // notification CONFIRMED
     MvcResult settleRes =
         mockMvc
             .perform(
@@ -418,6 +470,25 @@ class Wave3RecurringAndSplitBillHttpIntegrationTest {
             .andExpect(jsonPath("$.data.status").value("COLLECTING"))
             .andExpect(jsonPath("$.data.paidFriendsCount").value(1))
             .andReturn();
+
+    mockMvc
+        .perform(
+            get("/api/v1/notifications")
+                .header(HttpHeaders.AUTHORIZATION, tokenA)
+                .param("type", "SPLIT_BILL_TRANSFER_PENDING"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].actionStatus").value("CONFIRMED"))
+        .andExpect(jsonPath("$.data.items[0].isRead").value(true));
+
+    // Confirm-transfer after host settled -> 409 SPLIT_711
+    mockMvc
+        .perform(
+            post(
+                "/api/v1/public/split-bills/{shareToken}/participants/{participantId}/confirm-transfer",
+                shareToken,
+                friend1Id))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.errorCode").value("SPLIT_711"));
 
     UUID settlementTxId = null;
     for (JsonNode p :

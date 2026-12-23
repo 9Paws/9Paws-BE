@@ -641,6 +641,7 @@ class DatabaseSchemaValidationTest {
     assertThat(splitBillRepository.findByIdAndUserIdForUpdate(bill.getId(), user.getId()))
         .isPresent();
     assertThat(splitBillRepository.findByShareTokenWithDetails(bill.getShareToken())).isPresent();
+    assertThat(splitBillRepository.findByShareTokenForUpdate(bill.getShareToken())).isPresent();
 
     assertThat(billParticipantRepository.findByBillIdOrderByIsHostDescNameAscIdAsc(bill.getId()))
         .hasSize(2)
@@ -663,6 +664,56 @@ class DatabaseSchemaValidationTest {
             billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusNot(
                 bill.getId(), ParticipantPaymentStatus.UNPAID))
         .isFalse();
+    assertThat(
+            billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+                bill.getId(),
+                Set.of(
+                    ParticipantPaymentStatus.UNPAID,
+                    ParticipantPaymentStatus.PENDING_CONFIRMATION)))
+        .isTrue();
+    assertThat(
+            billParticipantRepository.existsByBillIdAndIsHostFalseAndPaymentStatusIn(
+                bill.getId(),
+                Set.of(ParticipantPaymentStatus.PAID_TRANSFER, ParticipantPaymentStatus.PAID_CASH)))
+        .isFalse();
+
+    // V4 Migration: notifications split_bill_id + participant_id + SPLIT_BILL_TRANSFER_PENDING
+    friend.setPaymentStatus(ParticipantPaymentStatus.PENDING_CONFIRMATION);
+    billParticipantRepository.saveAndFlush(friend);
+    Notification transferPendingNoti =
+        notificationRepository.saveAndFlush(
+            Notification.builder()
+                .user(user)
+                .splitBill(bill)
+                .billParticipant(friend)
+                .type(NotificationType.SPLIT_BILL_TRANSFER_PENDING)
+                .title("Nam báo đã chuyển khoản")
+                .content("Nam báo đã chuyển 500.000 đ.")
+                .actionStatus(NotificationActionStatus.PENDING)
+                .isRead(false)
+                .build());
+    var splitNotiPage =
+        notificationRepository.findFilteredByUserId(
+            user.getId(),
+            NotificationType.SPLIT_BILL_TRANSFER_PENDING,
+            true,
+            PageRequest.of(0, 10));
+    assertThat(splitNotiPage.getContent()).hasSize(1);
+    assertThat(splitNotiPage.getContent().getFirst().getSplitBill().getId())
+        .isEqualTo(bill.getId());
+    assertThat(splitNotiPage.getContent().getFirst().getBillParticipant().getId())
+        .isEqualTo(friend.getId());
+    assertThat(
+            notificationRepository.updatePendingSplitBillNotifications(
+                user.getId(), bill.getId(), friend.getId(), NotificationActionStatus.CONFIRMED))
+        .isEqualTo(1);
+    var updatedTransferNoti =
+        notificationRepository
+            .findByIdAndUserId(transferPendingNoti.getId(), user.getId())
+            .orElseThrow();
+    assertThat(updatedTransferNoti.getActionStatus()).isEqualTo(NotificationActionStatus.CONFIRMED);
+    assertThat(updatedTransferNoti.isRead()).isTrue();
+
     assertThat(billItemRepository.findByBillIdOrderByNameAscIdAsc(bill.getId())).hasSize(1);
     assertThat(billItemShareRepository.findByBillIdWithDetails(bill.getId())).hasSize(2);
   }
